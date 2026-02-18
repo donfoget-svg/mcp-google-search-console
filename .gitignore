@@ -50,3 +50,9 @@ site/
 
 # Logs
 *.log
+
+# Claude Code internal
+.claude/
+
+# Backup files
+*.bak

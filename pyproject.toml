@@ -1,7 +1,7 @@
 [project]
 name = "mcp-gsc"
-version = "0.1.0"
-description = "Google Search Console integration for Model Context Protocol (MCP)"
+version = "0.2.0"
+description = "Google Search Console integration for Model Context Protocol (MCP) — 21 SEO tools including keyword opportunity analysis, cannibalization detection, anomaly detection, and sitemap 404 scanning"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}

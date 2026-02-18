@@ -6,30 +6,40 @@ A tool that connects [Google Search Console](https://search.google.com/search-co
 
 ## What Can This Tool Do For SEO Professionals?
 
-1. **Property Management**  
+1. **Property Management**
    - See all your GSC properties in one place
    - Get verification details and basic site information
    - Add new properties to your account
    - Remove properties from your account
 
-2. **Search Analytics & Reporting**  
+2. **Search Analytics & Reporting**
    - Discover which search queries bring visitors to your site
    - Track impressions, clicks, and click-through rates
    - Analyze performance trends over time
    - Compare different time periods to spot changes
+   - Filter by search type: Web, Image, Video, News, Discover, Google News
+   - Use `dataState` to access real-time or finalized data
+   - Analyze search appearance types (Featured Snippets, Image Pack, etc.)
    - **Visualize your data** with charts and graphs created by Claude
 
-3. **URL Inspection & Indexing**  
+3. **URL Inspection & Indexing**
    - Check if specific pages have indexing problems
    - See when Google last crawled your pages
    - Inspect multiple URLs at once to identify patterns
    - Get actionable insights on how to improve indexing
 
-4. **Sitemap Management**  
+4. **Sitemap Management**
    - View all your sitemaps and their status
    - Submit new sitemaps directly through Claude
    - Check for errors or warnings in your sitemaps
    - Monitor sitemap processing status
+   - **Detect 404 URLs inside your sitemaps** before Google flags them
+
+5. **SEO Opportunity Analysis** *(New)*
+   - Automatically find keywords with high impressions but low CTR
+   - Detect keyword cannibalization across your pages
+   - Spot sudden traffic drops or ranking anomalies
+   - Track your top declining pages week over week
 
 ---
 
@@ -37,20 +47,53 @@ A tool that connects [Google Search Console](https://search.google.com/search-co
 
 Here's what you can ask Claude to do once you've set up this integration:
 
-| **What You Can Ask For**        | **What It Does**                                            | **What You'll Need to Provide**                                 |
-|---------------------------------|-------------------------------------------------------------|----------------------------------------------------------------|
-| `list_properties`               | Shows all your GSC properties                               | Nothing - just ask!                                             |
-| `get_site_details`              | Shows details about a specific site                         | Your website URL                                                |
-| `add_site`                      | Adds a new site to your GSC properties                      | Your website URL                                                |
-| `delete_site`                   | Removes a site from your GSC properties                     | Your website URL                                                |
-| `get_search_analytics`          | Shows top queries and pages with metrics                    | Your website URL and time period                                |
-| `get_performance_overview`      | Gives a summary of site performance                         | Your website URL and time period                                |
-| `check_indexing_issues`         | Checks if pages have indexing problems                      | Your website URL and list of pages to check                     |
-| `inspect_url_enhanced`          | Detailed inspection of a specific URL                       | Your website URL and the page to inspect                        |
-| `get_sitemaps`                  | Lists all sitemaps for your site                            | Your website URL                                                |
-| `submit_sitemap`                | Submits a new sitemap to Google                             | Your website URL and sitemap URL                                |
+**Property Management**
 
-*For a complete list of all 19 available tools and their detailed descriptions, ask Claude to "list tools" after setup.*
+| Tool | What It Does | What You'll Need |
+|---|---|---|
+| `list_properties` | Shows all your GSC properties | Nothing - just ask! |
+| `get_site_details` | Shows details about a specific site | Site URL |
+| `add_site` | Adds a new site to GSC | Site URL |
+| `delete_site` | Removes a site from GSC | Site URL |
+
+**Search Analytics**
+
+| Tool | What It Does | What You'll Need |
+|---|---|---|
+| `get_search_analytics` | Top queries/pages with metrics | Site URL, time period |
+| `get_advanced_search_analytics` | Advanced query with filters, sorting, dataState, aggregationType, searchAppearance | Site URL + options |
+| `get_performance_overview` | Summary + daily trend chart | Site URL, time period |
+| `compare_search_periods` | Side-by-side comparison of two periods | Site URL, two date ranges |
+| `get_search_by_page_query` | Queries driving traffic to a specific page | Site URL, page URL |
+
+**URL Inspection**
+
+| Tool | What It Does | What You'll Need |
+|---|---|---|
+| `inspect_url_enhanced` | Detailed indexing + rich results inspection | Site URL, page URL |
+| `batch_url_inspection` | Inspect up to 10 URLs at once | Site URL, URL list |
+| `check_indexing_issues` | Categorized indexing issue report | Site URL, URL list |
+
+**Sitemap Management**
+
+| Tool | What It Does | What You'll Need |
+|---|---|---|
+| `list_sitemaps` | List submitted sitemaps with status | Site URL |
+| `get_sitemap_details` | Details for a specific sitemap | Site URL, sitemap URL |
+| `submit_sitemap` | Submit a new sitemap to Google | Site URL, sitemap URL |
+| `delete_sitemap` | Remove a sitemap from GSC | Site URL, sitemap URL |
+| `check_sitemap_404s` | Detect 404/soft-404 URLs inside a sitemap | Site URL, sitemap URL |
+
+**SEO Opportunity Analysis** *(New)*
+
+| Tool | What It Does | What You'll Need |
+|---|---|---|
+| `find_keyword_opportunities` | Find high-impression, low-CTR keywords | Site URL |
+| `detect_keyword_cannibalization` | Find queries where multiple pages compete | Site URL |
+| `detect_performance_anomalies` | Detect sudden traffic or ranking spikes/drops | Site URL |
+| `get_top_declining_pages` | Pages with the biggest week-over-week click drops | Site URL |
+
+*Total: 21 tools. Ask Claude to "list tools" after setup for live descriptions.*
 
 ---
 
@@ -284,13 +327,17 @@ Here are some powerful prompts you can use with each tool:
 | `check_indexing_issues`         | "Check these important pages for indexing issues and prioritize which ones need immediate attention: mywebsite.com/product, mywebsite.com/services, mywebsite.com/about" |
 | `inspect_url_enhanced`          | "Do a comprehensive inspection of mywebsite.com/landing-page and give me actionable recommendations to improve its indexing status." |
 | `batch_url_inspection`          | "Inspect my top 5 product pages, identify common crawling or indexing patterns, and suggest technical SEO improvements." |
-| `get_sitemaps`                  | "List all sitemaps for mywebsite.com, identify any with errors, and recommend next steps." |
-| `list_sitemaps_enhanced`        | "Analyze all my sitemaps for mywebsite.com, focusing on error patterns, and create a prioritized action plan." |
+| `list_sitemaps`                 | "List all sitemaps for mywebsite.com, identify any with errors, and recommend next steps." |
 | `submit_sitemap`                | "Submit my new product sitemap at https://mywebsite.com/product-sitemap.xml and explain how long it typically takes for Google to process it." |
 | `get_sitemap_details`           | "Check the status of my main sitemap at mywebsite.com/sitemap.xml and explain what the warnings mean for my SEO." |
+| `check_sitemap_404s`            | "Scan my sitemap at mywebsite.com/sitemap.xml and tell me which URLs are returning 404 errors so I can clean them up." |
 | `get_search_by_page_query`      | "What search terms are driving traffic to my blog post at mywebsite.com/blog/post-title? Identify opportunities to optimize for related keywords." |
 | `compare_search_periods`        | "Compare my site's performance between January and February. What queries improved the most, which declined, and what might explain these changes?" |
 | `get_advanced_search_analytics` | "Analyze my mobile search performance for queries with high impressions but positions below 10, and suggest content improvements to help them rank better." |
+| `find_keyword_opportunities`    | "Find all keywords where I'm getting good impressions but a low CTR. Which pages should I rewrite titles or meta descriptions for first?" |
+| `detect_keyword_cannibalization`| "Are any of my pages competing against each other for the same keywords? Show me the worst cases." |
+| `detect_performance_anomalies`  | "Were there any unusual spikes or drops in my traffic or rankings in the last 28 days? What dates should I investigate?" |
+| `get_top_declining_pages`       | "Which pages lost the most clicks compared to last week? Give me a prioritized list to investigate." |
 
 You can also ask Claude to combine multiple tools and analyze the results. For example:
 
