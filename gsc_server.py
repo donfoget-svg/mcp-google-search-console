@@ -1,5 +1,4 @@
 from typing import Dict
-import os
 import json
 import math
 import asyncio
@@ -1575,6 +1574,387 @@ async def delete_sitemap(site_url: str, sitemap_url: str) -> str:
         return f"Error deleting sitemap: {_handle_http_error(e)}"
     except Exception as e:
         return f"Error deleting sitemap: {str(e)}"
+
+
+# ---------------------------------------------------------------------------
+# SEO 고급 분석 툴 (자기잠식 / 콘텐츠 쇠퇴 / 즉시투입가능 키워드)
+# ---------------------------------------------------------------------------
+
+@mcp.tool()
+async def find_cannibalization(
+    site_url: str,
+    start_date: str = "",
+    end_date: str = "",
+    days: int = 28,
+    min_impressions: int = 50,
+    limit: int = 30,
+) -> str:
+    """
+    키워드 자기잠식(Keyword Cannibalization) 탐지.
+
+    동일한 검색 쿼리에 대해 내 사이트의 여러 URL이 순위 경쟁을 벌여
+    클릭·노출을 나눠 갖는 현상을 식별합니다.
+
+    Args:
+        site_url: Search Console 속성 URL
+        start_date: 조회 시작일 (YYYY-MM-DD). 미입력 시 end_date - days
+        end_date: 조회 종료일 (YYYY-MM-DD). 미입력 시 오늘
+        days: start_date 미입력 시 사용할 기간 (기본: 28일)
+        min_impressions: 쿼리당 최소 총 노출수 (기본: 50)
+        limit: 반환할 최대 쿼리 수 (기본: 30)
+    """
+    try:
+        service = get_gsc_service()
+
+        ed = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else datetime.now().date()
+        sd = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else ed - timedelta(days=days)
+
+        request = {
+            "startDate": sd.strftime("%Y-%m-%d"),
+            "endDate": ed.strftime("%Y-%m-%d"),
+            "dimensions": ["query", "page"],
+            "rowLimit": 25000,
+            "dataState": "final",
+            "orderBy": [{"metric": "IMPRESSION_COUNT", "direction": "descending"}],
+        }
+
+        response = service.searchanalytics().query(siteUrl=site_url, body=request).execute()
+
+        if not response.get("rows"):
+            return f"No data found for {site_url} ({sd} ~ {ed})."
+
+        # 쿼리별 페이지 그룹핑
+        query_pages: Dict[str, list] = {}
+        for row in response.get("rows", []):
+            keys = row.get("keys", [])
+            if len(keys) < 2:
+                continue
+            q, page = keys[0], keys[1]
+            query_pages.setdefault(q, []).append({
+                "page": page,
+                "clicks": row.get("clicks", 0),
+                "impressions": row.get("impressions", 0),
+                "ctr": round(row.get("ctr", 0) * 100, 2),
+                "position": round(row.get("position", 0), 1),
+            })
+
+        # 2+ 페이지, 총 노출 >= min_impressions 필터
+        cannibalized = []
+        for q, pages in query_pages.items():
+            if len(pages) < 2:
+                continue
+            total_imp = sum(p["impressions"] for p in pages)
+            if total_imp < min_impressions:
+                continue
+            total_clk = sum(p["clicks"] for p in pages)
+            pages_sorted = sorted(pages, key=lambda x: x["impressions"], reverse=True)
+            # 1위 페이지와 2위 페이지의 노출 격차 (격차가 작을수록 심각)
+            top_imp = pages_sorted[0]["impressions"]
+            second_imp = pages_sorted[1]["impressions"]
+            severity = round((second_imp / top_imp) * 100, 1) if top_imp > 0 else 0
+            cannibalized.append({
+                "query": q,
+                "pages": pages_sorted,
+                "total_clicks": total_clk,
+                "total_impressions": total_imp,
+                "page_count": len(pages),
+                "severity_pct": severity,  # 2위/1위 노출 비율 — 높을수록 경쟁 심각
+            })
+
+        if not cannibalized:
+            return (
+                f"No keyword cannibalization detected for {site_url} "
+                f"(period: {sd} ~ {ed}, min impressions: {min_impressions})."
+            )
+
+        # 심각도 × 총 노출 복합 정렬
+        cannibalized.sort(key=lambda x: (x["severity_pct"] * x["total_impressions"]), reverse=True)
+
+        lines = [
+            f"Keyword Cannibalization Report — {site_url}",
+            f"Period : {sd} ~ {ed}",
+            f"Filter : min {min_impressions:,} impressions per query",
+            f"Found  : {len(cannibalized)} cannibalized queries (showing top {min(limit, len(cannibalized))})",
+            f"",
+            f"Severity % = (2nd-page impressions / 1st-page impressions) × 100",
+            f"Higher severity = more evenly split traffic = more damage",
+            "=" * 110,
+        ]
+
+        for item in cannibalized[:limit]:
+            lines.append(
+                f"\n[Query] \"{item['query']}\"  "
+                f"| {item['page_count']} pages competing "
+                f"| Total: {item['total_impressions']:,} impr / {item['total_clicks']:,} clicks "
+                f"| Severity: {item['severity_pct']:.1f}%"
+            )
+            lines.append("  " + "-" * 100)
+            lines.append(f"  {'URL':<70} {'Clicks':>7} {'Impr':>8} {'CTR':>7} {'Pos':>6}")
+            lines.append("  " + "-" * 100)
+            for p in item["pages"]:
+                url_str = p["page"][:68]
+                lines.append(
+                    f"  {url_str:<70} {p['clicks']:>7,} {p['impressions']:>8,} "
+                    f"{p['ctr']:>6.2f}% {p['position']:>6.1f}"
+                )
+
+        lines.append(
+            "\n[Actions] Consolidate via canonical tags · 301 redirects · content merging"
+        )
+
+        return "\n".join(lines)
+    except HttpError as e:
+        return f"Error: {_handle_http_error(e)}"
+    except Exception as e:
+        return f"Error detecting cannibalization: {str(e)}"
+
+
+@mcp.tool()
+async def find_content_decay(
+    site_url: str,
+    period_days: int = 28,
+    min_clicks_baseline: int = 10,
+    limit: int = 25,
+) -> str:
+    """
+    콘텐츠 쇠퇴(Content Decay) 분석.
+
+    최근 period_days와 그 직전 period_days를 비교하여 클릭·노출이 가장 크게
+    감소한 페이지를 영향도 순으로 반환합니다.
+
+    Args:
+        site_url: Search Console 속성 URL
+        period_days: 비교할 단일 기간 길이 (기본: 28일 → 최근 28일 vs 이전 28일)
+        min_clicks_baseline: 이전 기간 최소 클릭수 (노이즈 제거, 기본: 10)
+        limit: 반환할 최대 페이지 수 (기본: 25)
+    """
+    try:
+        service = get_gsc_service()
+
+        today = datetime.now().date()
+        recent_end = today - timedelta(days=1)
+        recent_start = recent_end - timedelta(days=period_days - 1)
+        baseline_end = recent_start - timedelta(days=1)
+        baseline_start = baseline_end - timedelta(days=period_days - 1)
+
+        def fetch_page_data(start, end):
+            req = {
+                "startDate": start.strftime("%Y-%m-%d"),
+                "endDate": end.strftime("%Y-%m-%d"),
+                "dimensions": ["page"],
+                "rowLimit": 25000,
+                "dataState": "final",
+                "aggregationType": "byPage",
+                "orderBy": [{"metric": "CLICK_COUNT", "direction": "descending"}],
+            }
+            resp = service.searchanalytics().query(siteUrl=site_url, body=req).execute()
+            result = {}
+            for row in resp.get("rows", []):
+                page = row["keys"][0]
+                result[page] = {
+                    "clicks": row.get("clicks", 0),
+                    "impressions": row.get("impressions", 0),
+                    "ctr": round(row.get("ctr", 0) * 100, 2),
+                    "position": round(row.get("position", 0), 1),
+                }
+            return result
+
+        baseline = fetch_page_data(baseline_start, baseline_end)
+        recent = fetch_page_data(recent_start, recent_end)
+
+        # 기준 기간 대비 감소 분석
+        decayed = []
+        for page, b in baseline.items():
+            if b["clicks"] < min_clicks_baseline:
+                continue
+            r = recent.get(page, {"clicks": 0, "impressions": 0, "ctr": 0.0, "position": 0.0})
+            click_delta = r["clicks"] - b["clicks"]
+            imp_delta = r["impressions"] - b["impressions"]
+            if click_delta >= 0:
+                continue  # 감소한 페이지만
+            click_drop_pct = round((click_delta / b["clicks"]) * 100, 1)
+            decayed.append({
+                "page": page,
+                "baseline_clicks": b["clicks"],
+                "recent_clicks": r["clicks"],
+                "click_delta": click_delta,
+                "click_drop_pct": click_drop_pct,
+                "baseline_impr": b["impressions"],
+                "recent_impr": r["impressions"],
+                "imp_delta": imp_delta,
+                "baseline_pos": b["position"],
+                "recent_pos": r["position"],
+            })
+
+        if not decayed:
+            return (
+                f"No content decay detected for {site_url}.\n"
+                f"All pages with ≥{min_clicks_baseline} clicks maintained or grew traffic."
+            )
+
+        # 절대 클릭 손실 기준 정렬
+        decayed.sort(key=lambda x: x["click_delta"])
+
+        lines = [
+            f"Content Decay Report — {site_url}",
+            f"Baseline : {baseline_start} ~ {baseline_end}  ({period_days}d)",
+            f"Recent   : {recent_start} ~ {recent_end}  ({period_days}d)",
+            f"Filter   : baseline clicks ≥ {min_clicks_baseline}",
+            f"Decaying : {len(decayed)} pages found (showing top {min(limit, len(decayed))})",
+            "=" * 115,
+            f"{'URL':<72} {'Base Clk':>9} {'Now Clk':>8} {'Δ Clk':>8} {'Drop%':>7} {'Δ Impr':>9} {'Pos↑↓':>7}",
+            "-" * 115,
+        ]
+
+        for d in decayed[:limit]:
+            pos_change = d["recent_pos"] - d["baseline_pos"]
+            pos_str = f"+{pos_change:.1f}" if pos_change > 0 else f"{pos_change:.1f}"
+            url_str = d["page"][:70]
+            lines.append(
+                f"{url_str:<72} {d['baseline_clicks']:>9,} {d['recent_clicks']:>8,} "
+                f"{d['click_delta']:>+8,} {d['click_drop_pct']:>6.1f}% "
+                f"{d['imp_delta']:>+9,} {pos_str:>7}"
+            )
+
+        lines.append("")
+        lines.append(
+            "[Actions] Update content · improve E-E-A-T · fix cannibalization "
+            "· rebuild internal links · check Core Web Vitals"
+        )
+
+        return "\n".join(lines)
+    except HttpError as e:
+        return f"Error: {_handle_http_error(e)}"
+    except Exception as e:
+        return f"Error analyzing content decay: {str(e)}"
+
+
+@mcp.tool()
+async def find_striking_distance(
+    site_url: str,
+    days: int = 28,
+    min_position: float = 4.0,
+    max_position: float = 20.0,
+    min_impressions: int = 100,
+    max_ctr: float = 5.0,
+    limit: int = 30,
+) -> str:
+    """
+    즉시 투입 가능한(Striking Distance) 키워드 발굴.
+
+    순위 4~20위 사이이면서 노출이 높고 CTR이 낮은 키워드를 찾습니다.
+    소규모 콘텐츠 개선으로 빠른 성과(Quick Win)를 낼 수 있는 기회입니다.
+
+    Args:
+        site_url: Search Console 속성 URL
+        days: 조회 기간 (기본: 28일)
+        min_position: 순위 하한 (기본: 4.0 — 1~3위는 이미 좋음)
+        max_position: 순위 상한 (기본: 20.0 — 2페이지 끝)
+        min_impressions: 최소 노출수 (기본: 100)
+        max_ctr: 최대 CTR % (기본: 5.0 — CTR 낮아야 개선 여지 있음)
+        limit: 반환할 최대 키워드 수 (기본: 30)
+    """
+    try:
+        service = get_gsc_service()
+
+        end_date = datetime.now().date()
+        start_date = end_date - timedelta(days=days)
+
+        request = {
+            "startDate": start_date.strftime("%Y-%m-%d"),
+            "endDate": end_date.strftime("%Y-%m-%d"),
+            "dimensions": ["query", "page"],
+            "rowLimit": 25000,
+            "dataState": "final",
+            "orderBy": [{"metric": "IMPRESSION_COUNT", "direction": "descending"}],
+        }
+
+        response = service.searchanalytics().query(siteUrl=site_url, body=request).execute()
+
+        if not response.get("rows"):
+            return f"No data found for {site_url} in the last {days} days."
+
+        results = []
+        for row in response.get("rows", []):
+            keys = row.get("keys", [])
+            if len(keys) < 2:
+                continue
+            query = keys[0]
+            page = keys[1]
+            pos = row.get("position", 0)
+            impr = row.get("impressions", 0)
+            ctr = row.get("ctr", 0) * 100
+            clicks = row.get("clicks", 0)
+
+            if not (min_position <= pos <= max_position):
+                continue
+            if impr < min_impressions:
+                continue
+            if ctr > max_ctr:
+                continue
+
+            # 3위 달성 시 예상 클릭 증가량 (3위 평균 CTR ≈ 11%)
+            potential_clicks_at_pos3 = round(impr * 0.11)
+            click_uplift = potential_clicks_at_pos3 - clicks
+
+            # 기회 점수: 노출 × (목표CTR - 현재CTR) / 100
+            opportunity_score = round(impr * (11.0 - ctr) / 100)
+
+            results.append({
+                "query": query,
+                "page": page,
+                "position": round(pos, 1),
+                "impressions": impr,
+                "clicks": clicks,
+                "ctr": round(ctr, 2),
+                "potential_clicks": potential_clicks_at_pos3,
+                "click_uplift": click_uplift,
+                "opportunity_score": opportunity_score,
+            })
+
+        if not results:
+            return (
+                f"No striking distance keywords found for {site_url}.\n"
+                f"Criteria: position {min_position}–{max_position}, "
+                f"≥{min_impressions} impressions, CTR ≤{max_ctr}%"
+            )
+
+        # 기회 점수 내림차순 정렬
+        results.sort(key=lambda x: x["opportunity_score"], reverse=True)
+
+        lines = [
+            f"Striking Distance Keywords — {site_url}",
+            f"Period  : {start_date} ~ {end_date} ({days}d)",
+            f"Filter  : position {min_position}–{max_position} | ≥{min_impressions:,} impressions | CTR ≤{max_ctr}%",
+            f"Found   : {len(results)} keywords (showing top {min(limit, len(results))})",
+            f"",
+            f"Opportunity Score = impressions × (11% - current CTR)",
+            f"Potential Clicks  = estimated clicks if page reaches position 3 (≈11% CTR)",
+            "=" * 120,
+            f"{'Query':<42} {'Page':<35} {'Pos':>5} {'Impr':>7} {'Clk':>6} {'CTR':>6} {'Pot.Clk':>9} {'Uplift':>8} {'Score':>8}",
+            "-" * 120,
+        ]
+
+        for r in results[:limit]:
+            q_str = r["query"][:40]
+            p_str = r["page"][:33]
+            lines.append(
+                f"{q_str:<42} {p_str:<35} {r['position']:>5.1f} "
+                f"{r['impressions']:>7,} {r['clicks']:>6,} {r['ctr']:>5.2f}% "
+                f"{r['potential_clicks']:>9,} {r['click_uplift']:>+8,} {r['opportunity_score']:>8,}"
+            )
+
+        lines.append("")
+        lines.append(
+            "[Quick Wins] Title/H1 최적화 · 메타디스크립션 CTR 개선 · "
+            "콘텐츠 깊이 강화 · 내부 링크 보강 · 페이지 속도 개선"
+        )
+
+        return "\n".join(lines)
+    except HttpError as e:
+        return f"Error: {_handle_http_error(e)}"
+    except Exception as e:
+        return f"Error finding striking distance keywords: {str(e)}"
 
 
 # ---------------------------------------------------------------------------

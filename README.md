@@ -37,9 +37,11 @@ A tool that connects [Google Search Console](https://search.google.com/search-co
 
 5. **SEO Opportunity Analysis** *(New)*
    - Automatically find keywords with high impressions but low CTR
-   - Detect keyword cannibalization across your pages
+   - Detect keyword cannibalization across your pages — with severity scoring
    - Spot sudden traffic drops or ranking anomalies
    - Track your top declining pages week over week
+   - **Identify striking distance keywords** (positions 4–20) for quick wins
+   - **Analyze content decay** by comparing two consecutive periods side by side
 
 ---
 
@@ -89,11 +91,14 @@ Here's what you can ask Claude to do once you've set up this integration:
 | Tool | What It Does | What You'll Need |
 |---|---|---|
 | `find_keyword_opportunities` | Find high-impression, low-CTR keywords | Site URL |
-| `detect_keyword_cannibalization` | Find queries where multiple pages compete | Site URL |
+| `find_cannibalization` | Find queries where multiple pages compete — with severity scoring and custom date range | Site URL, date range |
+| `detect_keyword_cannibalization` | Legacy cannibalization detector (original) | Site URL |
+| `find_content_decay` | Compare two consecutive periods and surface pages with biggest traffic drops | Site URL, period |
+| `find_striking_distance` | Find position 4–20 keywords with high impressions and low CTR for quick wins | Site URL |
 | `detect_performance_anomalies` | Detect sudden traffic or ranking spikes/drops | Site URL |
 | `get_top_declining_pages` | Pages with the biggest week-over-week click drops | Site URL |
 
-*Total: 21 tools. Ask Claude to "list tools" after setup for live descriptions.*
+*Total: 24 tools. Ask Claude to "list tools" after setup for live descriptions.*
 
 ---
 
@@ -335,6 +340,9 @@ Here are some powerful prompts you can use with each tool:
 | `compare_search_periods`        | "Compare my site's performance between January and February. What queries improved the most, which declined, and what might explain these changes?" |
 | `get_advanced_search_analytics` | "Analyze my mobile search performance for queries with high impressions but positions below 10, and suggest content improvements to help them rank better." |
 | `find_keyword_opportunities`    | "Find all keywords where I'm getting good impressions but a low CTR. Which pages should I rewrite titles or meta descriptions for first?" |
+| `find_cannibalization`          | "Show me the keywords where my pages are competing against each other the most. Sort by severity and tell me which ones to fix first." |
+| `find_content_decay`            | "Compare my last 28 days vs the previous 28 days and show me which pages lost the most traffic. Prioritize by total click loss." |
+| `find_striking_distance`        | "Find all keywords where I'm ranking between position 4 and 20 with high impressions but low CTR. Estimate the traffic I could gain by improving each one." |
 | `detect_keyword_cannibalization`| "Are any of my pages competing against each other for the same keywords? Show me the worst cases." |
 | `detect_performance_anomalies`  | "Were there any unusual spikes or drops in my traffic or rankings in the last 28 days? What dates should I investigate?" |
 | `get_top_declining_pages`       | "Which pages lost the most clicks compared to last week? Give me a prioritized list to investigate." |
